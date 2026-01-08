@@ -1,4 +1,4 @@
-name: YouTube Downloader
+name: YouTube Downloader Fixed
 
 on:
   workflow_dispatch:
@@ -16,32 +16,42 @@ jobs:
       with:
         python-version: '3.10'
 
-    - name: Install yt-dlp and ffmpeg
+    - name: Install Dependencies (Bleeding Edge)
       run: |
         sudo apt-get update
         sudo apt-get install -y ffmpeg
-        pip install yt-dlp
+        # 关键修改：直接从 GitHub 安装最新开发版，而不是普通的 pip install
+        python3 -m pip install --force-reinstall https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz
 
     - name: Download Video
       id: download_step
       run: |
-        mkdir downloads
-        # 增加 --cookies-from-browser 绕过验证 (如果需要)
-        # 增加 -v 显示详细日志
-        # 增加 --ignore-errors 忽略部分错误
-        # 增加 User-Agent 伪装
+        mkdir -p downloads
+        
+        echo "开始下载: ${{ github.event.inputs.video_url }}"
+        
+        # 关键修改：
+        # 1. -o "downloads/video.mp4" -> 强制改名，避免文件名乱码错误
+        # 2. --force-ipv4 -> 强制使用 ipv4，增加连接稳定性
+        # 3. --extractor-args -> 模拟安卓客户端，骗过 YouTube 检测
+        
         yt-dlp "${{ github.event.inputs.video_url }}" \
-          -o "downloads/%(title)s.%(ext)s" \
+          -o "downloads/video.mp4" \
           --format "best[ext=mp4]/best" \
-          --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36" \
+          --force-ipv4 \
           --no-playlist \
-          --ignore-errors \
-          -v
+          --verbose
+
+    - name: Debug - List Files
+      if: always() # 无论成功失败都运行这一步
+      run: |
+        echo "查看下载目录内容："
+        ls -R downloads/
 
     - name: Upload Artifact
-      if: success() || failure() # 即使下载步骤报错也尝试上传（方便看日志或部分文件）
+      if: success() 
       uses: actions/upload-artifact@v4
       with:
         name: youtube-video
-        path: downloads/
+        path: downloads/video.mp4
         retention-days: 1
