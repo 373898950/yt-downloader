@@ -1,0 +1,36 @@
+name: YouTube Downloader
+
+# 触发条件：手动触发（输入URL）
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'YouTube 视频链接'
+        required: true
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Set up Python
+      uses: actions/setup-python@v2
+      with:
+        python-version: '3.x'
+
+    - name: Install yt-dlp
+      run: |
+        pip install yt-dlp
+
+    - name: Download Video
+      run: |
+        # 创建下载目录
+        mkdir downloads
+        # 使用 yt-dlp 下载，保存到 downloads 文件夹
+        yt-dlp "${{ github.event.inputs.video_url }}" -o "downloads/%(title)s.%(ext)s" --format "best[ext=mp4]"
+
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: my-video
+        path: downloads/
+        retention-days: 1
