@@ -1,11 +1,10 @@
 name: YouTube Downloader
 
-# 触发条件：手动触发（输入URL）
 on:
   workflow_dispatch:
     inputs:
       video_url:
-        description: 'YouTube 视频链接'
+        description: 'YouTube Video URL'
         required: true
 
 jobs:
@@ -13,24 +12,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Set up Python
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v4
       with:
-        python-version: '3.x'
+        python-version: '3.10'
 
-    - name: Install yt-dlp
+    - name: Install yt-dlp and ffmpeg
       run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg
         pip install yt-dlp
 
     - name: Download Video
+      id: download_step
       run: |
-        # 创建下载目录
         mkdir downloads
-        # 使用 yt-dlp 下载，保存到 downloads 文件夹
-        yt-dlp "${{ github.event.inputs.video_url }}" -o "downloads/%(title)s.%(ext)s" --format "best[ext=mp4]"
+        # 增加 --cookies-from-browser 绕过验证 (如果需要)
+        # 增加 -v 显示详细日志
+        # 增加 --ignore-errors 忽略部分错误
+        # 增加 User-Agent 伪装
+        yt-dlp "${{ github.event.inputs.video_url }}" \
+          -o "downloads/%(title)s.%(ext)s" \
+          --format "best[ext=mp4]/best" \
+          --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36" \
+          --no-playlist \
+          --ignore-errors \
+          -v
 
     - name: Upload Artifact
+      if: success() || failure() # 即使下载步骤报错也尝试上传（方便看日志或部分文件）
       uses: actions/upload-artifact@v4
       with:
-        name: my-video
+        name: youtube-video
         path: downloads/
         retention-days: 1
